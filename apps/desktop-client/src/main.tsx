@@ -19,13 +19,22 @@ function DesktopApp() {
     setStatus("Creating session...");
     const created = await fetch(`${SIGNAL_HTTP}/api/session/create`, { method: "POST" }).then((r) => r.json());
     setSessionId(created.sessionId);
-    setToken(created.token);
-    setQrValue(`${window.location.origin}/mobile?sessionId=${created.sessionId}&token=${encodeURIComponent(created.token)}`);
+    setToken(created.mobileToken);
+    setQrValue(`${window.location.origin}/mobile?sessionId=${created.sessionId}&token=${encodeURIComponent(created.mobileToken)}`);
 
-    const turn = await fetch(`${SIGNAL_HTTP}/api/turn-credentials`).then((r) => r.json());
+    const turnPromise = fetch(`${SIGNAL_HTTP}/api/turn-credentials`)
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
     const ws = new WebSocket(SIGNAL_WS);
     const pc = new RTCPeerConnection({
-      iceServers: [{ urls: "stun:stun.l.google.com:19302" }, turn]
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+    });
+    turnPromise.then((turn) => {
+      if (turn) {
+        pc.setConfiguration({
+          iceServers: [{ urls: "stun:stun.l.google.com:19302" }, turn]
+        });
+      }
     });
     pc.ontrack = (event) => {
       if (videoRef.current) videoRef.current.srcObject = event.streams[0];
@@ -41,7 +50,8 @@ function DesktopApp() {
     };
 
     ws.onopen = () => {
-      ws.send(JSON.stringify({ event: "join", payload: { sessionId: created.sessionId, token: created.token, role: "desktop" } }));
+      ws.send(JSON.stringify({ event: "join", payload: { sessionId: created.sessionId, token: created.desktopToken, role: "desktop" } }));
+      setStatus("Waiting for mobile...");
     };
     ws.onclose = () => setStatus("Disconnected (refresh to reconnect)");
 
@@ -66,6 +76,9 @@ function DesktopApp() {
             inputDc.send(JSON.stringify({ type: "telemetry-ping", sentTs: Date.now() }));
           }
         }, 2000);
+      }
+      if (data.event === "error") {
+        setStatus(`Error: ${data.payload?.message ?? "unknown"}`);
       }
       if (data.event === "signal" && data.payload?.type === "ice-candidate" && data.payload.candidate) {
         await pc.addIceCandidate(data.payload.candidate);

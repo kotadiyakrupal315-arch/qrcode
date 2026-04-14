@@ -2,7 +2,8 @@ import { z } from "zod";
 
 export const SessionCreateResponseSchema = z.object({
   sessionId: z.string(),
-  token: z.string(),
+  desktopToken: z.string(),
+  mobileToken: z.string(),
   expiresAt: z.string(),
   signalingUrl: z.string().url()
 });

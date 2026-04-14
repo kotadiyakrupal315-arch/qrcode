@@ -69,7 +69,7 @@ app.get("/health", (_req, res) => {
 
 app.post("/api/session/create", (_req, res) => {
   const sessionId = nanoid(16);
-  const expiresAtMs = Date.now() + 60_000;
+  const expiresAtMs = Date.now() + 180_000;
   sessions.set(sessionId, {
     sessionId,
     createdAtMs: Date.now(),
@@ -79,7 +79,8 @@ app.post("/api/session/create", (_req, res) => {
   metrics.sessionCreated += 1;
   res.json({
     sessionId,
-    token: createPairingToken(sessionId, "mobile"),
+    desktopToken: createPairingToken(sessionId, "desktop"),
+    mobileToken: createPairingToken(sessionId, "mobile"),
     expiresAt: new Date(expiresAtMs).toISOString(),
     signalingUrl: `${host.replace("http", "ws")}/ws`
   });
